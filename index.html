@@ -13,6 +13,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   font-family:"Hiragino Maru Gothic ProN","Rounded Mplus 1c","Noto Sans JP",system-ui,sans-serif;
   user-select:none;-webkit-user-select:none;touch-action:manipulation}
 body{transition:background .4s}
+#undoSl{flex:none;border:0;background:transparent;color:var(--ui);opacity:.38;font:inherit;font-size:11px;line-height:1;padding:3px 10px;margin-bottom:-2px;border-radius:10px}
+#undoSl:active{opacity:.9;background:var(--btn)}
 #app{height:100%;display:flex;flex-direction:column;align-items:center;
   padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
 
@@ -135,6 +137,9 @@ body.pickmode #pick{display:flex}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:21}
 #flash.go{animation:flash .9s}
+#flash.mini{animation:flashm .4s}
+@keyframes flashm{0%{opacity:.5;background:#ffe14a}100%{opacity:0}}
+body.recopen #fx{z-index:60}body.recopen #flash{z-index:61}body.recopen #big{z-index:62}
 @keyframes flash{0%{opacity:.95}15%{opacity:.2;background:#ffe14a}30%{opacity:.7;background:#ff6fb5}100%{opacity:0}}
 #big{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:22;opacity:0}
 #big.go{animation:bigfade 3.2s forwards}
@@ -213,6 +218,7 @@ body.party{animation:bgparty .25s steps(1) 10}
 </head>
 <body>
 <div id="app">
+  <button id="undoSl" aria-label="ひとつ取り消す">↶ ひとつもどす</button>
   <header>
     <button id="prev" aria-label="前のリスト">◀</button>
     <div id="title"><b id="name"></b><div id="dots"></div></div>
@@ -518,17 +524,31 @@ function set(row,r,on){
   if(!on&&r.it.on&&fixOn(s)){kn.style.setProperty("--p",0);return}
   kn.style.setProperty("--p",on?0:1);
   if(on===r.it.on){SND.slide();return}
-  r.it.on=on;if(on)lastAt=Date.now();row.classList.toggle("on",on);save();
+  r.it.on=on;if(on){lastAt=Date.now();(s.hist=s.hist||[]).push(r.sp?-1:r.i)}row.classList.toggle("on",on);save();
   const rc=row.querySelector(".mk.o").getBoundingClientRect(),x=rc.left+rc.width/2,y=rc.top+rc.height/2;
   if(on){
     if(r.sp){party(row);progress(true);return}
     const k=s.items.filter(i=>i.on).length-1;
-    SND.on(k);buzz(25);sparkle(x,y,THEMES[s.theme].o,22);
+    SND.on(k);buzz([30,20,50]);sparkle(x,y,THEMES[s.theme].o,36);sparkle(x,y,"#ffe14a",20);firework(x,y-30);miniFlash();
+    row.animate([{transform:"scale(1)"},{transform:"scale(1.06)"},{transform:"scale(1)"}],{duration:320,easing:"cubic-bezier(.2,1.8,.5,1)"});
+    dev.animate([{transform:"rotate(0)"},{transform:"rotate(-.6deg) translateY(-3px)"},{transform:"rotate(.5deg)"},{transform:"none"}],{duration:300});
     const lr=row.querySelector(".label").getBoundingClientRect();
     for(let i=0;i<6;i++)add({x:lr.left+Math.random()*lr.width,y:lr.top+Math.random()*lr.height,vx:(Math.random()-.5)*2,vy:-1-Math.random()*2,g:-.02,max:40,shape:"star",size:3,color:"#fff6b0"});
-    if(regDone()){setTimeout(()=>{SND.all();buzz([30,60,30,60,90]);confetti(70,"top");stamp()},260)}
+    if(regDone()){setTimeout(()=>finale(),260)}
   }else{SND.off();buzz(12)}
   progress(true);
+}
+function miniFlash(){const f=$("flash");f.classList.remove("go","mini");void f.offsetWidth;f.classList.add("mini")}
+/* ぜんぶ済んだとき（終了）：派手に */
+function finale(){
+  const sp=cur().special.use&&!cur().special.on;
+  SND.all();if(!sp)SND.party();buzz([40,40,40,40,80,60,200]);
+  const f=$("flash");f.classList.remove("mini","go");void f.offsetWidth;f.classList.add("go");
+  dev.classList.remove("shake");void dev.offsetWidth;dev.classList.add("shake");
+  confetti(150,"side");setTimeout(()=>confetti(120,"top"),350);
+  for(let i=0;i<(sp?3:7);i++)setTimeout(()=>firework(innerWidth*(.15+Math.random()*.7),innerHeight*(.12+Math.random()*.4)),500+i*230);
+  if(!sp){const b=$("big");b.firstElementChild.innerHTML="";const t=document.createElement("span");t.textContent="ぜんぶ！";const sm=document.createElement("small");sm.textContent="おつかれさま！";b.firstElementChild.append(t,sm);b.classList.remove("go");void b.offsetWidth;b.classList.add("go");document.body.classList.remove("party");void document.body.offsetWidth;document.body.classList.add("party")}
+  stamp();
 }
 function stamp(){const st=$("stamp");st.textContent=cur().special.use&&!cur().special.on?"あとひとつ！":"ぜんぶOK";st.classList.remove("show");void st.offsetWidth;st.classList.add("show")}
 
@@ -556,6 +576,15 @@ $("prev").onclick=()=>{ac();go(-1)};$("next").onclick=()=>{ac();go(1)};
 let sx=null;$("title").addEventListener("pointerdown",e=>sx=e.clientX);
 $("title").addEventListener("pointerup",e=>{if(sx!=null&&Math.abs(e.clientX-sx)>40)go(e.clientX<sx?1:-1);sx=null});
 $("reset").onclick=()=>{ac();resetCur(true)};
+$("undoSl").onclick=()=>{ac();const s=cur();
+  if(s.type==="pick"){hideChosen();toast("えらびなおせます");return}
+  const rows=allRows();let i=-1;
+  while(s.hist&&s.hist.length){const h=s.hist.pop();const idx=h===-1?rows.length-1:h;if(rows[idx]&&rows[idx].it.on){i=idx;break}}
+  if(i<0)for(let j=rows.length-1;j>=0;j--)if(rows[j].it.on){i=j;break}
+  if(i<0){toast("取り消すものがありません");return}
+  const r=rows[i];r.it.on=false;lastAt=0;save();SND.off();buzz(15);render();
+  const el=rowsEl.children[i];if(el)el.animate([{transform:"translateX(24px)",opacity:.4},{transform:"none",opacity:1}],{duration:260});
+  toast("「"+(r.it.t||"　")+"」を取り消しました")};
 function resetCur(fx){const s=cur();lastAt=0;if(s.type==="pick"){hideChosen();toast("もう一度えらべます");return}if(!s.items.some(i=>i.on)&&!s.special.on){toast("もう全部もとどおり");return}
   s.items.forEach(i=>i.on=false);s.special.on=false;save();
   if(fx){[...rowsEl.querySelectorAll(".knob")].forEach((k,i)=>setTimeout(()=>{k.style.setProperty("--p",1);SND.slide()},i*60));
@@ -613,7 +642,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v14</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v15</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -658,7 +687,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v14</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v15</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -738,6 +767,16 @@ const pad=n=>String(n).padStart(2,"0");
 const dstr=t=>{const d=new Date(t);return (d.getMonth()+1)+"月"+d.getDate()+"日 "+pad(d.getHours())+":"+pad(d.getMinutes())};
 const dur=ms=>{const m=Math.round(ms/6e4);return m<60?m+"分":(Math.round(m/6)/10)+"時間"};   // 1 時間未満は分で出す
 let undoFn=null,undoTm;
+function recFx(btn,big){
+  const rc=btn.getBoundingClientRect(),x=rc.left+rc.width/2,y=rc.top+rc.height/2,col=getComputedStyle(btn).backgroundColor;
+  sparkle(x,y,col,40);sparkle(x,y,"#ffe14a",24);firework(x,y);miniFlash();
+  btn.animate([{transform:"scale(1)"},{transform:"scale(1.08)"},{transform:"scale(1)"}],{duration:300,easing:"cubic-bezier(.2,1.8,.5,1)"});
+  if(big){const f=$("flash");f.classList.remove("mini","go");void f.offsetWidth;f.classList.add("go");SND.all();buzz([40,40,40,40,120]);
+    confetti(130,"side");setTimeout(()=>confetti(100,"top"),300);
+    for(let i=0;i<5;i++)setTimeout(()=>firework(innerWidth*(.15+Math.random()*.7),innerHeight*(.12+Math.random()*.4)),400+i*220);
+    const b=$("big");b.firstElementChild.innerHTML="";const t=document.createElement("span");t.textContent="おはよう！";b.firstElementChild.append(t);b.classList.remove("go");void b.offsetWidth;b.classList.add("go")}
+  else{SND.on(Math.random()*8|0);confetti(30,"side")}}
+new MutationObserver(()=>document.body.classList.toggle("recopen",$("rec").classList.contains("open"))).observe($("rec"),{attributes:true,attributeFilter:["class"]});
 function undoBar(msg,fn){undoFn=fn;$("undoMsg").textContent=msg;$("undo").classList.add("show");clearTimeout(undoTm);undoTm=setTimeout(hideUndo,10000)}
 function hideUndo(){undoFn=null;$("undo").classList.remove("show");clearTimeout(undoTm)}
 const dloc=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
@@ -833,7 +872,7 @@ $("recBody").addEventListener("click",async e=>{
       else{if(at<=R.open){toast("おきた時刻は、ねた時刻より後に");return}const z={id:uid(),a:R.open,b:at},was=R.open;R.sl.push(z);R.open=null;
         undoBar("睡眠を残しました（"+dur(z.b-z.a)+"）",()=>{R.sl=R.sl.filter(x=>x!==z);R.open=was})}
     }else{const ev={id:uid(),k,t:at};R.ev.push(ev);undoBar(KN[k]+"を残しました（"+dstr(at)+"）",()=>{R.ev=R.ev.filter(x=>x!==ev)})}
-    if(rsave()){recSel=null;buzz(20);SND.slide()}drawRec();return}
+    if(rsave()){recSel=null;buzz(20);recFx(t,k==="sl"&&!R.open)}drawRec();return}
   if(t.dataset.del){const [kd,id]=t.dataset.del.split(":");
     if(!confirm("この記録を消しますか？"))return;
     if(kd==="ev")R.ev=R.ev.filter(x=>x.id!==id);else R.sl=R.sl.filter(x=>x.id!==id);rsave();drawRec();return}
