@@ -88,7 +88,7 @@ header button:active{transform:scale(.92)}
 .row.next .track{animation:nextp 1.4s ease-in-out infinite}
 .row.wait .track{opacity:.7}
 .row.wait .track::after{content:attr(data-cd);position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:900;color:var(--ink);opacity:.55;pointer-events:none}
-html,body{touch-action:none}#sheet{touch-action:pan-y}
+html,body{touch-action:none}#sheet,#rec{touch-action:pan-y}
 @keyframes nextp{50%{box-shadow:inset 0 3px 6px rgba(0,0,0,.22),0 0 0 4px var(--o),0 0 14px 3px var(--o)}}
 .row.special.ready .label{animation:ready 1.2s infinite}
 @keyframes ready{50%{box-shadow:inset 0 0 0 3px var(--edge),inset 0 0 0 6px var(--label),inset 0 0 0 9px #e8362e,0 0 22px 6px #ffcf33}}
@@ -158,6 +158,22 @@ body.party{animation:bgparty .25s steps(1) 10}
 #sheet .top{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:#2b2620;color:#fff}
 #sheet .top b{flex:1;font-size:18px}
 #sheet .body{flex:1;overflow:auto;padding:12px 14px calc(30px + env(safe-area-inset-bottom))}
+#rec{position:fixed;inset:0;z-index:40;background:#f6f3ec;color:#222;display:none;flex-direction:column}
+#rec.open{display:flex}
+#rec .top{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:#2b2620;color:#fff}
+#rec .top b{flex:1;font-size:18px}
+#rec .body{flex:1;overflow:auto;padding:12px 14px calc(30px + env(safe-area-inset-bottom))}
+#rec h3{font-size:14px;color:#8a7b62;margin:18px 2px 8px;letter-spacing:.05em}
+#rec .big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#rec .big button{height:84px;border-radius:18px;border:0;font:inherit;font-size:24px;font-weight:800;color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+#rec .big button:active{transform:translateY(2px);box-shadow:none}
+#rec .big .sleep{grid-column:1/3;background:#3c6fd1}
+#rec .big .sleep.on{background:#e8a317}
+#rec input[type=datetime-local]{font:inherit;font-size:15px;padding:8px;border:1px solid #ccc;border-radius:10px;background:#fff;color:#222;flex:1;min-width:0}
+#rec .seg{display:flex;gap:6px}#rec .seg .sb.cur{background:#2b2620;color:#fff}
+#rec svg{width:100%;height:auto;display:block;background:#fff;border-radius:12px}
+#rec .rl{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:15px}
+#rec .rl+.rl{border-top:1px solid #eee}#rec .rl span{flex:1}
 #sheet h3{font-size:14px;color:#8a7b62;margin:18px 2px 8px;letter-spacing:.05em}
 .card{background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .line{display:flex;align-items:center;gap:8px;padding:6px 0}
@@ -194,6 +210,7 @@ body.party{animation:bgparty .25s steps(1) 10}
     <button id="next" aria-label="次のリスト">▶</button>
     <button id="reset" aria-label="もとに戻す">↺</button>
     <button id="gear" aria-label="設定">⚙</button>
+    <button id="recBtn" aria-label="記録" style="width:52px;font-size:14px;font-weight:700">記録</button>
   </header>
   <div id="stage">
     <div id="dev"><div id="ring"></div><div id="rows"></div><div id="stamp">ぜんぶOK</div></div>
@@ -206,6 +223,11 @@ body.party{animation:bgparty .25s steps(1) 10}
 <div id="big"><div></div></div>
 <div id="chosen"><div class="cw"><small>えらんだのは</small><b></b></div></div>
 <div id="toast"></div>
+
+<div id="rec">
+  <div class="top"><b>記録</b><button class="sb main" id="recClose">閉じる</button></div>
+  <div class="body" id="recBody"></div>
+</div>
 
 <div id="sheet">
   <div class="top"><b>設定</b><button class="sb main" id="close">できた</button></div>
@@ -435,7 +457,7 @@ function updateWait(){
 }
 setInterval(updateWait,250);
 function bindTrack(){}   // 反応は画面ぜんたい（下の initGesture）が受け持つ
-const UI="header,#sheet,button,input,select,textarea,#toast";
+const UI="header,#sheet,#rec,button,input,select,textarea,#toast";
 function targetRow(e){
   const s=cur(),rows=allRows(),els=[...rowsEl.children];
   const hit=e.target.closest?e.target.closest(".row"):null,hi=hit?els.indexOf(hit):-1;
@@ -450,7 +472,7 @@ function why(r){return !allowed(r)?"order":"wait"}
 function initGesture(){
   addEventListener("contextmenu",e=>e.preventDefault());
   addEventListener("pointerdown",e=>{
-    if($("sheet").classList.contains("open")||isPick())return;
+    if($("sheet").classList.contains("open")||$("rec").classList.contains("open")||isPick())return;
     if(e.target.closest&&e.target.closest(UI))return;
     ac();const t=targetRow(e);if(!t)return;endG();
     const tr=t.row.querySelector(".track"),kn=t.row.querySelector(".knob");
@@ -581,7 +603,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v9</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v10</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -626,7 +648,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v9</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v10</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -673,8 +695,80 @@ sb.addEventListener("change",e=>{
 /* 戻る操作で設定を閉じる */
 history.replaceState({m:0},"");
 const _open=openSheet;openSheet=function(){_open();history.pushState({m:1},"")};
-addEventListener("popstate",()=>{if($("sheet").classList.contains("open")){$("sheet").classList.remove("open");render()}});
+addEventListener("popstate",()=>{if($("rec").classList.contains("open")){$("rec").classList.remove("open");return}if($("sheet").classList.contains("open")){$("sheet").classList.remove("open");render()}});
 $("close").onclick=()=>{if(history.state&&history.state.m===1)history.back();else{$("sheet").classList.remove("open");render()}};
+
+
+/* ───── 記録（拒否・破壊・睡眠のスキャッター） ───── */
+const RKEY="slidecheck.rec.v1";
+let R;try{R=JSON.parse(localStorage.getItem(RKEY))||{}}catch(e){R={}}
+R.ev=R.ev||[];R.sl=R.sl||[];R.open=R.open||null;   // ev:{id,k,t} k=ref|brk / sl:{id,a,b} / open: 寝た時刻
+let recDays=14,recTime="";
+const rsave=()=>{try{localStorage.setItem(RKEY,JSON.stringify(R));return true}catch(e){toast("保存できませんでした");return false}};
+const KN={ref:"拒否",brk:"破壊"};
+const pad=n=>String(n).padStart(2,"0");
+const dstr=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
+const dloc=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
+const recAt=()=>{if(!recTime)return Date.now();const t=new Date(recTime).getTime();return isNaN(t)?Date.now():Math.min(t,Date.now())};
+function scatter(){
+  const W=360,L=34,T=22,B=8,H=380,n=recDays,cw=(W-L-6)/n,ph=H-T-B;
+  const day0=new Date();day0.setHours(0,0,0,0);const start=day0.getTime()-(n-1)*864e5;
+  const x=i=>L+i*cw,y=m=>T+ph*m/1440;
+  let o=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">`;
+  for(let h=0;h<=24;h+=3)o+=`<line x1="${L}" x2="${W-6}" y1="${y(h*60)}" y2="${y(h*60)}" stroke="#e5e0d4"/><text x="${L-4}" y="${y(h*60)+4}" font-size="10" text-anchor="end" fill="#8a7b62">${h}</text>`;
+  const lab=Math.max(1,Math.ceil(n/7));
+  for(let i=0;i<n;i++){const d=new Date(start+i*864e5);
+    if(i%lab===0||i===n-1)o+=`<text x="${x(i)+cw/2}" y="${T-8}" font-size="9" text-anchor="middle" fill="#8a7b62">${d.getMonth()+1}/${d.getDate()}</text>`;
+    o+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T+ph}" stroke="#f0ece2"/>`}
+  const seg=(a,b)=>{
+    for(let i=0;i<n;i++){const d0=start+i*864e5,d1=d0+864e5;const A=Math.max(a,d0),Bb=Math.min(b,d1);
+      if(Bb>A)o+=`<rect x="${x(i)+cw*.2}" y="${y((A-d0)/6e4)}" width="${cw*.6}" height="${Math.max(2,y((Bb-d0)/6e4)-y((A-d0)/6e4))}" fill="#3c6fd1" opacity=".55" rx="2"/>`}};
+  R.sl.forEach(z=>seg(z.a,z.b));if(R.open)seg(R.open,Date.now());
+  R.ev.forEach(e=>{const i=Math.floor((new Date(e.t).setHours(0,0,0,0)-start)/864e5);if(i<0||i>=n)return;
+    const d=new Date(e.t),m=d.getHours()*60+d.getMinutes(),cx=x(i)+cw/2,cy=y(m),r=Math.min(5,cw*.3);
+    o+=e.k==="ref"?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f08a1c" stroke="#fff" stroke-width="1"/>`
+      :`<path d="M${cx-r} ${cy-r}L${cx+r} ${cy+r}M${cx+r} ${cy-r}L${cx-r} ${cy+r}" stroke="#d6282c" stroke-width="2.4" stroke-linecap="round"/>`});
+  return o+"</svg>"}
+function recRows(){
+  const a=[...R.ev.map(e=>({t:e.t,id:e.id,txt:KN[e.k],kind:"ev"})),...R.sl.map(z=>({t:z.a,id:z.id,txt:"睡眠 "+dstr(z.a)+" → "+dstr(z.b)+"（"+(Math.round((z.b-z.a)/6e4/6)/10)+"時間）",kind:"sl"}))]
+    .sort((p,q)=>q.t-p.t).slice(0,30);
+  return a.map(r=>`<div class="rl"><span>${r.kind==="ev"?dstr(r.t)+"　"+r.txt:r.txt}</span><button class="sb red" data-del="${r.kind}:${r.id}">消す</button></div>`).join("")||'<div class="rl"><span style="color:#999">まだありません</span></div>'}
+function drawRec(){
+  const nref=R.ev.filter(e=>e.k==="ref").length,nbrk=R.ev.filter(e=>e.k==="brk").length;
+  $("recBody").innerHTML=`
+  <div class="card"><div class="line"><label style="flex:none;font-size:14px">あった時刻</label><input type="datetime-local" id="rT" value="${recTime}" max="${dloc(Date.now())}"><button class="sb" id="rNow">いま</button></div>
+  <div style="font-size:12px;color:#999;padding:2px 0 6px">空欄・「いま」なら、押した時刻で残します。</div>
+  <div class="big"><button style="background:#f08a1c" data-r="ref">拒否</button><button style="background:#d6282c" data-r="brk">破壊</button>
+  <button class="sleep ${R.open?"on":""}" data-r="sl">${R.open?"おきた（"+dstr(R.open)+" から）":"ねた"}</button></div></div>
+  <h3>スキャッタープロット（縦：時刻 0〜24、横：日）</h3>
+  <div class="card"><div class="seg" style="margin-bottom:8px">${[7,14,30].map(d=>`<button class="sb ${d===recDays?"cur":""}" data-d="${d}">${d}日</button>`).join("")}</div>
+  ${scatter()}
+  <div style="font-size:12px;color:#666;padding-top:6px"><span style="color:#f08a1c">●</span> 拒否 ${nref}　<span style="color:#d6282c">✕</span> 破壊 ${nbrk}　<span style="color:#3c6fd1">▮</span> 睡眠（青い帯）</div></div>
+  <h3>記録の一覧（新しい順 30 件）</h3><div class="card">${recRows()}</div>
+  <h3>書き出し</h3><div class="card"><div class="line"><button class="sb" id="rCsv">CSV を保存</button><button class="sb" id="rShare">共有</button></div></div>`}
+function csv(){const rows=["種類,開始,終了"];R.ev.forEach(e=>rows.push(KN[e.k]+","+dloc(e.t)+","));R.sl.forEach(z=>rows.push("睡眠,"+dloc(z.a)+","+dloc(z.b)));return "﻿"+rows.sort().join("\n")}
+function openRec(){ac();$("rec").classList.add("open");drawRec();history.pushState({m:2},"")}
+$("recBtn").onclick=openRec;
+$("recClose").onclick=()=>$("rec").classList.remove("open");
+$("recBody").addEventListener("input",e=>{if(e.target.id==="rT")recTime=e.target.value});
+$("recBody").addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.id==="rNow"){recTime="";drawRec();return}
+  if(t.dataset.d){recDays=+t.dataset.d;drawRec();return}
+  if(t.dataset.r){const k=t.dataset.r,at=recAt();
+    if(k==="sl"){
+      if(!R.open){R.open=at;toast("ねた時刻を残しました")}
+      else{if(at<=R.open){toast("おきた時刻は、ねた時刻より後に");return}R.sl.push({id:uid(),a:R.open,b:at});R.open=null;toast("睡眠を残しました")}
+    }else{R.ev.push({id:uid(),k,t:at});toast(KN[k]+"を残しました")}
+    if(rsave()){recTime="";buzz(20);SND.slide()}drawRec();return}
+  if(t.dataset.del){const [kd,id]=t.dataset.del.split(":");
+    if(!confirm("この記録を消しますか？"))return;
+    if(kd==="ev")R.ev=R.ev.filter(x=>x.id!==id);else R.sl=R.sl.filter(x=>x.id!==id);rsave();drawRec();return}
+  if(t.id==="rCsv"||t.id==="rShare"){
+    const f=new File([csv()],"kiroku-"+dloc(Date.now()).slice(0,10)+".csv",{type:"text/csv"});
+    if(t.id==="rShare"&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(_){}return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+});
 
 dailyCheck();render();initGesture();
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
