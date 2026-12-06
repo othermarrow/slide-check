@@ -109,6 +109,28 @@ footer{width:100%;max-width:440px;padding-top:10px;display:flex;align-items:cent
 #bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--o),#ffd23f);transition:width .35s}
 #count{font-weight:800;font-size:15px;min-width:3.5em;text-align:right}
 
+/* えらぶページ：大きなボタンで一つえらぶ */
+#pick{display:none;flex:1;width:100%;max-width:520px;flex-direction:column;gap:14px;min-height:0}
+body.pickmode #dev,body.pickmode footer{display:none}
+body.pickmode #pick{display:flex}
+.pbtn{flex:1;min-height:0;border:0;border-radius:30px;position:relative;overflow:hidden;color:#fff;font-family:inherit;padding:0;
+  background:var(--c) center/cover no-repeat;box-shadow:0 8px 0 rgba(0,0,0,.28),0 14px 24px rgba(0,0,0,.3);transition:transform .1s,box-shadow .1s}
+.pbtn:active{transform:translateY(6px);box-shadow:0 2px 0 rgba(0,0,0,.28),0 4px 10px rgba(0,0,0,.3)}
+.pbtn .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 14px;font-size:min(13vw,62px);font-weight:900;line-height:1.1;text-align:center;
+  background:linear-gradient(transparent,rgba(0,0,0,.62));text-shadow:0 3px 0 rgba(0,0,0,.4);overflow-wrap:anywhere}
+.pbtn.noimg .cap{position:static;display:grid;place-items:center;height:100%;padding:10px;background:none;font-size:min(22vw,120px)}
+#chosen{position:fixed;inset:0;z-index:18;display:none;background:var(--c) center/cover no-repeat}
+#chosen.show{display:block;animation:chin .4s cubic-bezier(.2,1.5,.4,1)}
+@keyframes chin{from{transform:scale(.55);opacity:0}}
+#chosen .cw{position:absolute;left:0;right:0;bottom:0;top:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:10vh;text-align:center;color:#fff}
+#chosen:not(.img) .cw{justify-content:center;padding:0}
+#chosen.img::after{content:"";position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(transparent,rgba(0,0,0,.65));z-index:-1}
+#chosen small{font-size:20px;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.5);margin-bottom:8px}
+#chosen b{font-size:min(22vw,130px);font-weight:900;line-height:1.1;padding:0 4vw;overflow-wrap:anywhere;
+  -webkit-text-stroke:3px rgba(0,0,0,.35);paint-order:stroke fill;text-shadow:0 6px 0 rgba(0,0,0,.35),0 0 30px rgba(255,220,80,.8);animation:bounce 1s ease-in-out infinite}
+@keyframes bounce{50%{transform:scale(1.07)}}
+.thumb{flex:none;width:52px;height:52px;border-radius:10px;background:#ddd center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.sb.fl{display:inline-grid;place-items:center;cursor:pointer}
 /* 演出 */
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:21}
@@ -175,12 +197,14 @@ body.party{animation:bgparty .25s steps(1) 10}
   </header>
   <div id="stage">
     <div id="dev"><div id="ring"></div><div id="rows"></div><div id="stamp">ぜんぶOK</div></div>
+    <div id="pick"></div>
   </div>
   <footer><div id="bar"><i></i></div><div id="count"></div></footer>
 </div>
 <canvas id="fx"></canvas>
 <div id="flash"></div>
 <div id="big"><div></div></div>
+<div id="chosen"><div class="cw"><small>えらんだのは</small><b></b></div></div>
 <div id="toast"></div>
 
 <div id="sheet">
@@ -214,8 +238,13 @@ function today(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.sets)||!S.sets.length)S=sample();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}};
 const cur=()=>S.sets[Math.min(S.cur,S.sets.length-1)];
+const newPick=()=>({id:uid(),type:"pick",name:"えらぶ",theme:"sky",items:[],special:{use:false,t:"",on:false},opts:[{t:"かだい",img:""},{t:"かみ",img:""}],hold:4,cap:true});
+S.sets.forEach(x=>{if(x.type==null)x.type="check"});
+if(!S.pickAdded){S.pickAdded=true;if(!S.sets.some(x=>x.type==="pick"))S.sets.push(newPick());save()}
+const isPick=()=>cur().type==="pick";
+const PICKC=["#ff8a3d","#2aa7ff","#3ddc84","#b05cff"];
 
 /* ───── 音（その場で作る） ───── */
 let AC=null,MASTER=null,NOISE=null;
@@ -247,6 +276,7 @@ function noise(t0,dur,freq,q=1,g=.4,type="bandpass"){
 const N=m=>440*Math.pow(2,(m-69)/12);
 const SCALE=[72,74,76,79,81,84,86,88,91,93,96,98];
 const SND={
+  pick(k){this.click();[0,4,7,12].forEach((m,j)=>tone(N(72+m+(k%4)*2),j*.07,.4,"triangle",.22));tone(N(91+(k%4)*2),.3,.6,"sine",.1);noise(.28,.5,5000,.6,.15,"highpass")},
   slide(){noise(0,.05,3200,2,.35);tone(1800,0,.025,"square",.06)},
   click(){noise(0,.03,5000,3,.5);tone(2400,0,.02,"square",.08);noise(.035,.03,2500,3,.3)},
   on(k){this.click();const m=SCALE[k%SCALE.length];tone(N(m),.05,.35,"triangle",.28);tone(N(m+12),.07,.25,"sine",.12);tone(N(m+19),.11,.2,"sine",.06)},
@@ -323,7 +353,9 @@ function render(){
   applyTheme();const s=cur();
   $("name").textContent=s.name;
   $("dots").innerHTML=S.sets.length>1?S.sets.map((_,i)=>`<i class="${i===S.cur?"cur":""}"></i>`).join(""):"";
-  rowsEl.innerHTML="";
+  rowsEl.innerHTML="";hideChosen();
+  document.body.classList.toggle("pickmode",s.type==="pick");
+  if(s.type==="pick"){renderPick();return}
   for(const r of allRows()){
     const row=document.createElement("div");row.className="row"+(r.sp?" special":"")+(r.it.on?" on":"");
     row.innerHTML=`<div class="track"><span class="mk x"></span><span class="mk o"></span><div class="knob"></div></div>
@@ -334,6 +366,32 @@ function render(){
   }
   layout();progress(false);
 }
+function renderPick(){
+  const s=cur(),el=$("pick");el.innerHTML="";
+  s.opts.forEach((o,i)=>{
+    const b=document.createElement("button");b.className="pbtn"+(o.img?"":" noimg");b.style.setProperty("--c",PICKC[i%4]);
+    if(o.img)b.style.backgroundImage="url("+o.img+")";
+    b.innerHTML='<span class="cap"></span>';const c=b.querySelector(".cap");c.textContent=o.t||"　";
+    if(o.img&&s.cap===false)c.style.display="none";
+    b.addEventListener("click",e=>choose(i,e));el.appendChild(b);
+  });
+}
+let pickLock=false,pickReady=false,pickTm=null;
+function choose(i,e){
+  if(pickLock)return;const s=cur(),o=s.opts[i];if(!o)return;pickLock=true;ac();
+  SND.pick(i);buzz([30,40,60]);
+  const el=$("chosen"),b=el.querySelector("b");
+  el.style.setProperty("--c",PICKC[i%4]);el.style.backgroundImage=o.img?"url("+o.img+")":"none";el.classList.toggle("img",!!o.img);
+  b.textContent=o.t||"　";b.style.display=(o.img&&s.cap===false)?"none":"";
+  el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
+  const x=e&&e.clientX?e.clientX:innerWidth/2,y=e&&e.clientY?e.clientY:innerHeight/2;
+  sparkle(x,y,"#ffffff",30);confetti(100,"side");
+  setTimeout(()=>{firework(innerWidth*.25,innerHeight*.3);firework(innerWidth*.75,innerHeight*.25)},250);
+  pickReady=false;setTimeout(()=>{pickReady=true},800);
+  const h=s.hold==null?4:s.hold;clearTimeout(pickTm);if(h>0)pickTm=setTimeout(hideChosen,h*1000);
+}
+function hideChosen(){clearTimeout(pickTm);pickLock=false;pickReady=false;$("chosen").classList.remove("show")}
+$("chosen").addEventListener("click",()=>{if(pickReady)hideChosen()});
 function layout(){
   const n=allRows().length||1,h=rowsEl.clientHeight;const gap=Math.max(6,Math.min(16,h*.025));
   dev.style.setProperty("--gap",gap+"px");dev.style.setProperty("--rowh",Math.min(120,(h-gap*(n-1))/n)+"px");
@@ -392,7 +450,7 @@ function why(r){return !allowed(r)?"order":"wait"}
 function initGesture(){
   addEventListener("contextmenu",e=>e.preventDefault());
   addEventListener("pointerdown",e=>{
-    if($("sheet").classList.contains("open"))return;
+    if($("sheet").classList.contains("open")||isPick())return;
     if(e.target.closest&&e.target.closest(UI))return;
     ac();const t=targetRow(e);if(!t)return;endG();
     const tr=t.row.querySelector(".track"),kn=t.row.querySelector(".knob");
@@ -460,13 +518,13 @@ function party(row){
 
 /* ───── 操作 ───── */
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),1600)}
-function go(d){if(S.sets.length<2)return;lastAt=0;S.cur=(S.cur+d+S.sets.length)%S.sets.length;save();SND.slide();buzz(10);render();
+function go(d){if(S.sets.length<2)return;lastAt=0;hideChosen();S.cur=(S.cur+d+S.sets.length)%S.sets.length;save();SND.slide();buzz(10);render();
   dev.animate([{transform:`translateX(${d*40}px)`,opacity:.3},{transform:"none",opacity:1}],{duration:260,easing:"cubic-bezier(.2,1.4,.4,1)"})}
 $("prev").onclick=()=>{ac();go(-1)};$("next").onclick=()=>{ac();go(1)};
 let sx=null;$("title").addEventListener("pointerdown",e=>sx=e.clientX);
 $("title").addEventListener("pointerup",e=>{if(sx!=null&&Math.abs(e.clientX-sx)>40)go(e.clientX<sx?1:-1);sx=null});
 $("reset").onclick=()=>{ac();resetCur(true)};
-function resetCur(fx){const s=cur();lastAt=0;if(!s.items.some(i=>i.on)&&!s.special.on){toast("もう全部もとどおり");return}
+function resetCur(fx){const s=cur();lastAt=0;if(s.type==="pick"){hideChosen();toast("もう一度えらべます");return}if(!s.items.some(i=>i.on)&&!s.special.on){toast("もう全部もとどおり");return}
   s.items.forEach(i=>i.on=false);s.special.on=false;save();
   if(fx){[...rowsEl.querySelectorAll(".knob")].forEach((k,i)=>setTimeout(()=>{k.style.setProperty("--p",1);SND.slide()},i*60));
     setTimeout(()=>{render();toast("もとに戻しました")},rowsEl.children.length*60+200);buzz(20)}else render()}
@@ -481,12 +539,66 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const tg=(id,on)=>`<span class="tg"><input type="checkbox" id="${id}" ${on?"checked":""}><i></i></span>`;
 const MAXI=12;
 function openSheet(){$("sheet").classList.add("open");drawSheet()}
-function drawSheet(){
-  const s=cur();
-  sb.innerHTML=`
+function listsHTML(){return `
   <h3>リスト（切り替え）</h3>
-  <div class="card lists">${S.sets.map((x,i)=>`<div class="line ${i===S.cur?"cur":""}" data-pick="${i}"><label>${esc(x.name)}</label><small style="color:#999">${x.items.length+(x.special.use?1:0)} 個</small></div>`).join("")}
-    <div class="line"><button class="sb" id="addSet">＋ 新しいリスト</button><button class="sb" id="dupSet">複製</button><span style="flex:1"></span><button class="sb red" id="delSet" ${S.sets.length<2?"disabled":""}>消す</button></div></div>
+  <div class="card lists">${S.sets.map((x,i)=>`<div class="line ${i===S.cur?"cur":""}" data-pick="${i}"><label>${esc(x.name)}</label><small style="color:#999">${x.type==="pick"?"えらぶ":(x.items.length+(x.special.use?1:0))+" 個"}</small></div>`).join("")}
+    <div class="line"><button class="sb" id="addSet">＋ チェック</button><button class="sb" id="addPick">＋ えらぶ</button><button class="sb" id="dupSet">複製</button><span style="flex:1"></span><button class="sb red" id="delSet" ${S.sets.length<2?"disabled":""}>消す</button></div></div>
+
+`}
+function globalHTML(){return `
+  <h3>全体</h3>
+  <div class="card">
+    <div class="line"><label>音</label>${tg("gSnd",S.sound)}</div>
+    <div class="line"><label style="flex:none">音量</label><input type="range" id="gVol" min="0" max="1" step="0.05" value="${S.vol}"></div>
+    <div class="line"><label>振動</label>${tg("gVib",S.vib)}</div>
+    <div class="line"><label>日付が変わったら全部もとに戻す</label>${tg("gDay",S.daily)}</div>
+    <div class="line"><button class="sb red" id="resetAll">全部のリストをもとに戻す</button></div>
+  </div>
+`}
+function drawSheetPick(){
+  const s=cur();
+  sb.innerHTML=listsHTML()+`
+  <h3>このページ（えらぶ）</h3>
+  <div class="card">
+    <div class="line"><input type="text" id="sName" value="${esc(s.name)}" placeholder="ページの名前"></div>
+    <div class="line"><label>色</label></div>
+    <div class="themes">${Object.entries(THEMES).map(([k,t])=>`<button data-th="${k}" class="${k===s.theme?"cur":""}" style="background:${t.body};color:${t.ink}">${t.name}</button>`).join("")}</div>
+  </div>
+
+  <h3>選択肢（${s.opts.length} / 4）</h3>
+  <div class="card">${s.opts.map((o,i)=>`<div class="line"><input type="text" data-ot="${i}" value="${esc(o.t)}" placeholder="ことば（例：かだい）"></div>
+    <div class="line"><div class="thumb" ${o.img?`style="background-image:url(${o.img})"`:""}></div>
+      <label class="sb fl">写真を選ぶ<input type="file" accept="image/*" data-op="${i}" hidden></label>
+      <button class="sb" data-oc="${i}" ${o.img?"":"disabled"}>写真なし</button><span style="flex:1"></span>
+      <button class="sb red" data-od="${i}" ${s.opts.length<=2?"disabled":""}>✕</button></div>`).join("")}
+    <div class="line"><button class="sb" id="addOpt" ${s.opts.length>=4?"disabled":""}>＋ 選択肢を足す</button></div></div>
+
+  <h3>えらんだあと</h3>
+  <div class="card">
+    <div class="line"><label>ことばを写真の上に出す</label>${tg("pCap",s.cap!==false)}</div>
+    <div class="line"><label style="flex:none">えらんだ画面を <b id="holdv">${s.hold==null?4:s.hold}</b> 秒出す</label><input type="range" id="pHold" min="0" max="10" step="1" value="${s.hold==null?4:s.hold}"></div>
+    <p class="hint" style="margin:2px 0 6px">0 のときは、さわるまで出しつづけます（↺ でも戻れます）。</p>
+    <div class="line"><button class="sb" id="tryPick">ためす</button></div>
+  </div>
+`+globalHTML()+`
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v9</p>`;
+}
+function readPhoto(i,f){
+  const r=new FileReader();
+  r.onload=()=>{const im=new Image();im.onload=()=>{
+    const M=900,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    const o=cur().opts[i],old=o.img;o.img=c.toDataURL("image/jpeg",.82);
+    if(!save()){o.img=old;toast("保存できません（写真が大きすぎます）")}
+    drawSheet();
+  };im.onerror=()=>toast("写真を開けませんでした");im.src=r.result};
+  r.readAsDataURL(f);
+}
+function drawSheet(){
+  const s=cur();if(s.type==="pick")return drawSheetPick();
+  sb.innerHTML=`
+${listsHTML()}
 
   <h3>このリスト</h3>
   <div class="card">
@@ -513,15 +625,8 @@ function drawSheet(){
     <div class="line"><button class="sb" id="try">演出をためす</button></div>
   </div>
 
-  <h3>全体</h3>
-  <div class="card">
-    <div class="line"><label>音</label>${tg("gSnd",S.sound)}</div>
-    <div class="line"><label style="flex:none">音量</label><input type="range" id="gVol" min="0" max="1" step="0.05" value="${S.vol}"></div>
-    <div class="line"><label>振動</label>${tg("gVib",S.vib)}</div>
-    <div class="line"><label>日付が変わったら全部もとに戻す</label>${tg("gDay",S.daily)}</div>
-    <div class="line"><button class="sb red" id="resetAll">全部のリストをもとに戻す</button></div>
-  </div>
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v8</p>`;
+${globalHTML()}
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v9</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -529,8 +634,13 @@ sb.addEventListener("click",e=>{
   if(t.dataset.th){s.theme=t.dataset.th;save();applyTheme();drawSheet();return}
   if(t.dataset.up!=null){const i=+t.dataset.up;[s.items[i-1],s.items[i]]=[s.items[i],s.items[i-1]];save();drawSheet();return}
   if(t.dataset.del!=null){s.items.splice(+t.dataset.del,1);save();drawSheet();return}
+  if(t.dataset.od!=null){s.opts.splice(+t.dataset.od,1);save();drawSheet();return}
+  if(t.dataset.oc!=null){s.opts[+t.dataset.oc].img="";save();drawSheet();return}
   switch(t.id){
     case"addSet":S.sets.push({id:uid(),name:"新しいリスト",theme:"yellow",arrows:false,lock:false,seq:true,fix:true,items:[1,2,3].map(n=>({t:"項目"+n,on:false})),special:{use:true,t:"ごほうび",on:false}});S.cur=S.sets.length-1;break;
+    case"addPick":S.sets.push(newPick());S.cur=S.sets.length-1;break;
+    case"addOpt":if(s.opts&&s.opts.length<4)s.opts.push({t:"",img:""});break;
+    case"tryPick":{$("sheet").classList.remove("open");render();setTimeout(()=>choose(0,null),200);return}
     case"dupSet":{const c=JSON.parse(JSON.stringify(s));c.id=uid();c.name+="（コピー）";S.sets.splice(S.cur+1,0,c);S.cur++;break}
     case"delSet":if(S.sets.length>1&&confirm(`「${s.name}」を消しますか？`)){S.sets.splice(S.cur,1);S.cur=Math.max(0,S.cur-1)}break;
     case"addIt":case"plus":if(s.items.length<MAXI)s.items.push({t:String(s.items.length+1),on:false});break;
@@ -543,7 +653,9 @@ sb.addEventListener("click",e=>{
 });
 sb.addEventListener("input",e=>{
   const s=cur(),t=e.target;
-  if(t.dataset.it!=null){s.items[+t.dataset.it].t=t.value}
+  if(t.dataset.ot!=null){s.opts[+t.dataset.ot].t=t.value}
+  else if(t.id==="pHold"){s.hold=+t.value;const h=document.getElementById("holdv");if(h)h.textContent=t.value}
+  else if(t.dataset.it!=null){s.items[+t.dataset.it].t=t.value}
   else if(t.id==="sName")s.name=t.value;
   else if(t.id==="sGap"){s.gap=+t.value;const g=document.getElementById("gapv");if(g)g.textContent=t.value}
   else if(t.id==="spT")s.special.t=t.value;
@@ -552,7 +664,8 @@ sb.addEventListener("input",e=>{
 });
 sb.addEventListener("change",e=>{
   const s=cur(),t=e.target;
-  const m={sArr:v=>s.arrows=v,sSeq:v=>s.seq=v,sFix:v=>s.fix=v,spUse:v=>s.special.use=v,spLock:v=>s.lock=v,gSnd:v=>S.sound=v,gVib:v=>S.vib=v,gDay:v=>{S.daily=v;S.day=today()}};
+  if(t.dataset.op!=null){const f=t.files&&t.files[0];if(f)readPhoto(+t.dataset.op,f);return}
+  const m={pCap:v=>s.cap=v,sArr:v=>s.arrows=v,sSeq:v=>s.seq=v,sFix:v=>s.fix=v,spUse:v=>s.special.use=v,spLock:v=>s.lock=v,gSnd:v=>S.sound=v,gVib:v=>S.vib=v,gDay:v=>{S.daily=v;S.day=today()}};
   if(m[t.id]){m[t.id](t.checked);save();if(t.id==="gSnd"&&t.checked){ac();SND.on(0)}}
   if(t.id==="gVol")SND.on(2);
 });
