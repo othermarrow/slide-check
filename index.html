@@ -418,17 +418,12 @@ function renderPick(){
   });
 }
 let pickLock=false,pickReady=false,pickTm=null;
-/* 短いタップでも長押しでも反応：指を離したとき、または押し続けて 0.35 秒たったとき */
+/* えらぶ：指が触れた瞬間に反応する（離すのも長押しも待たない） */
 function bindPick(b,i){
-  let tm=null,fired=false,x0=0,y0=0,down=false;
-  const fire=e=>{if(fired)return;fired=true;clearTimeout(tm);choose(i,e)};
   b.style.touchAction="none";b.style.userSelect="none";b.style.webkitUserSelect="none";b.style.webkitTouchCallout="none";
-  b.addEventListener("pointerdown",e=>{down=true;fired=false;x0=e.clientX;y0=e.clientY;clearTimeout(tm);
-    const pt={clientX:e.clientX,clientY:e.clientY};tm=setTimeout(()=>{if(down)fire(pt)},350)});
-  b.addEventListener("pointermove",e=>{if(down&&Math.hypot(e.clientX-x0,e.clientY-y0)>14){down=false;clearTimeout(tm)}});
-  b.addEventListener("pointerup",e=>{if(down)fire(e);down=false;clearTimeout(tm)});
-  b.addEventListener("pointercancel",()=>{down=false;clearTimeout(tm)});
-  b.addEventListener("click",e=>{if(e.detail===0)fire(e)});   // キーボード操作
+  b.addEventListener("pointerdown",e=>{e.preventDefault();choose(i,{clientX:e.clientX,clientY:e.clientY})});
+  b.addEventListener("pointerup",()=>ac());   // 音の許可は指を離したときに確実に取る
+  b.addEventListener("click",e=>{if(e.detail===0)choose(i,e)});   // キーボード操作
 }
 function choose(i,e){
   if(pickLock)return;const s=cur(),o=s.opts[i];if(!o)return;pickLock=true;ac();
@@ -438,7 +433,7 @@ function choose(i,e){
   b.textContent=o.t||"　";b.style.display=(o.img&&s.cap===false)?"none":"";
   el.classList.remove("show");void el.offsetWidth;el.classList.add("show");
   const x=e&&e.clientX?e.clientX:innerWidth/2,y=e&&e.clientY?e.clientY:innerHeight/2;
-  sparkle(x,y,"#ffffff",30);confetti(100,"side");
+  requestAnimationFrame(()=>{sparkle(x,y,"#ffffff",30);confetti(100,"side")});
   setTimeout(()=>{firework(innerWidth*.25,innerHeight*.3);firework(innerWidth*.75,innerHeight*.25)},250);
   pickReady=false;setTimeout(()=>{pickReady=true},800);
   const h=s.hold==null?4:s.hold;clearTimeout(pickTm);if(h>0)pickTm=setTimeout(hideChosen,h*1000);
@@ -617,7 +612,7 @@ const MAXI=12;
 function openSheet(){$("sheet").classList.add("open");drawSheet()}
 function listsHTML(){return `
   <h3>リスト（切り替え）</h3>
-  <div class="card lists">${S.sets.map((x,i)=>`<div class="line ${i===S.cur?"cur":""}" data-pick="${i}"><label>${esc(x.name)}</label><small style="color:#999">${x.type==="pick"?"えらぶ":(x.items.length+(x.special.use?1:0))+" 個"}</small></div>`).join("")}
+  <div class="card lists">${S.sets.map((x,i)=>`<div class="line ${i===S.cur?"cur":""}" data-pick="${i}"><label>${esc(x.name)}</label><small style="color:#999">${x.type==="pick"?"えらぶ":(x.items.length+(x.special.use?1:0))+" 個"}</small><button class="sb" data-lm="${i}:-1" ${i?"":"disabled"} aria-label="上へ">▲</button><button class="sb" data-lm="${i}:1" ${i<S.sets.length-1?"":"disabled"} aria-label="下へ">▼</button></div>`).join("")}
     <div class="line"><button class="sb" id="addSet">＋ チェック</button><button class="sb" id="addPick">＋ えらぶ</button><button class="sb" id="dupSet">複製</button><span style="flex:1"></span><button class="sb red" id="delSet" ${S.sets.length<2?"disabled":""}>消す</button></div></div>
 
 `}
@@ -657,7 +652,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v18</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v19</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -702,10 +697,12 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v18</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v19</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
+  if(t.dataset.lm){const [i,d]=t.dataset.lm.split(":").map(Number),j=i+d;if(j<0||j>=S.sets.length)return;
+    const curId=S.sets[S.cur].id;[S.sets[i],S.sets[j]]=[S.sets[j],S.sets[i]];S.cur=S.sets.findIndex(x=>x.id===curId);save();drawSheet();return}
   if(t.dataset.pick!=null){S.cur=+t.dataset.pick;save();applyTheme();drawSheet();return}
   if(t.dataset.th){s.theme=t.dataset.th;save();applyTheme();drawSheet();return}
   if(t.dataset.up!=null){const i=+t.dataset.up;[s.items[i-1],s.items[i]]=[s.items[i],s.items[i-1]];save();drawSheet();return}
