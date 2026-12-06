@@ -414,10 +414,22 @@ function renderPick(){
     if(o.img)b.style.backgroundImage="url("+o.img+")";
     b.innerHTML='<span class="cap"></span>';const c=b.querySelector(".cap");c.textContent=o.t||"　";
     if(o.img&&s.cap===false)c.style.display="none";
-    b.addEventListener("click",e=>choose(i,e));el.appendChild(b);
+    bindPick(b,i);el.appendChild(b);
   });
 }
 let pickLock=false,pickReady=false,pickTm=null;
+/* 短いタップでも長押しでも反応：指を離したとき、または押し続けて 0.35 秒たったとき */
+function bindPick(b,i){
+  let tm=null,fired=false,x0=0,y0=0,down=false;
+  const fire=e=>{if(fired)return;fired=true;clearTimeout(tm);choose(i,e)};
+  b.style.touchAction="none";b.style.userSelect="none";b.style.webkitUserSelect="none";b.style.webkitTouchCallout="none";
+  b.addEventListener("pointerdown",e=>{down=true;fired=false;x0=e.clientX;y0=e.clientY;clearTimeout(tm);
+    const pt={clientX:e.clientX,clientY:e.clientY};tm=setTimeout(()=>{if(down)fire(pt)},350)});
+  b.addEventListener("pointermove",e=>{if(down&&Math.hypot(e.clientX-x0,e.clientY-y0)>14){down=false;clearTimeout(tm)}});
+  b.addEventListener("pointerup",e=>{if(down)fire(e);down=false;clearTimeout(tm)});
+  b.addEventListener("pointercancel",()=>{down=false;clearTimeout(tm)});
+  b.addEventListener("click",e=>{if(e.detail===0)fire(e)});   // キーボード操作
+}
 function choose(i,e){
   if(pickLock)return;const s=cur(),o=s.opts[i];if(!o)return;pickLock=true;ac();
   SND.pick(i);buzz([30,40,60]);
@@ -645,7 +657,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v17</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v18</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -690,7 +702,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v17</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v18</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
