@@ -72,7 +72,9 @@ header button:active{transform:scale(.92)}
   background:linear-gradient(90deg,#fdfdfb,#ececea)}
 .knob::after{content:"";position:absolute;left:47%;top:16%;bottom:16%;width:5px;border-radius:3px;
   background:linear-gradient(90deg,#c9c9c4,#fff 60%,#d6d6d0)}
-.track.drag .knob{transition:none}
+.track.drag .knob{transition:none;filter:drop-shadow(0 0 10px #ffe14a) brightness(1.08)}
+.track.drag{box-shadow:inset 0 3px 6px rgba(0,0,0,.22),0 0 0 3px rgba(255,225,74,.85),0 0 22px rgba(255,225,74,.7)}
+.track.slidefx .knob{filter:drop-shadow(0 0 12px #fff) brightness(1.15)}
 
 .label{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;gap:.3em;
   border-radius:12px;background:var(--label);box-shadow:inset 0 0 0 3px var(--edge),inset 0 3px 6px rgba(0,0,0,.08);
@@ -495,6 +497,14 @@ function targetRow(e){
 let G=null;
 function endG(){if(G){clearTimeout(G.tm);G.tr.classList.remove("drag");G=null}}
 function why(r){return !allowed(r)?"order":"wait"}
+/* スライド中の演出：つまみの跡に粒・光の輪・音・振動 */
+function slideTrail(kn,strong){
+  const r=kn.getBoundingClientRect();if(!r.width)return;
+  const x=r.left+r.width*.5,y=r.top+r.height/2,col=THEMES[cur().theme].o;
+  for(let i=0;i<(strong?7:4);i++){const a=Math.PI*(.6+Math.random()*.8);
+    add({x:x+(Math.random()-.5)*r.width*.5,y:y+(Math.random()-.5)*r.height*.6,vx:Math.cos(a)*(1+Math.random()*3)+2,vy:(Math.random()-.5)*3,max:26+Math.random()*18,size:2+Math.random()*3,color:Math.random()<.5?col:pick(COLS),shape:Math.random()<.45?"star":"c",g:.04})}
+  if(strong)add({x,y,vx:0,vy:0,g:0,max:16,shape:"ring",size:8,color:"#fff"});
+}
 function initGesture(){
   addEventListener("contextmenu",e=>e.preventDefault());
   addEventListener("pointerdown",e=>{
@@ -504,11 +514,11 @@ function initGesture(){
     const tr=t.row.querySelector(".track"),kn=t.row.querySelector(".knob");
     G={row:t.row,r:t.r,tr,kn,id:e.pointerId,x0:e.clientX,p0:t.r.it.on?0:1,moved:false,held:false,tm:null};
     G.last=G.p0;G.blocked=!t.r.it.on&&(!allowed(t.r)||cool()>0);
-    if(!G.blocked)tr.classList.add("drag");
+    if(!G.blocked){tr.classList.add("drag");SND.slide();buzz(10);slideTrail(kn,true)}
     G.tm=setTimeout(()=>{            // 長押し：動かさず押し続けるとつまみが自動でスライド
       const g=G;if(!g||g.moved)return;g.held=true;g.tr.classList.remove("drag");
       if(g.blocked){nope(g.row,g.r,why(g.r));return}
-      SND.slide();buzz(8);set(g.row,g.r,!g.r.it.on);
+      SND.slide();buzz([10,20,30]);g.tr.classList.add("slidefx");for(let i=0;i<9;i++)setTimeout(()=>slideTrail(g.kn,i%3===0),i*35);setTimeout(()=>g.tr.classList.remove("slidefx"),420);set(g.row,g.r,!g.r.it.on);
     },350);
   });
   addEventListener("pointermove",e=>{
@@ -516,6 +526,7 @@ function initGesture(){
     const dx=e.clientX-g.x0;if(Math.abs(dx)>6){g.moved=true;clearTimeout(g.tm)}
     if(!g.moved||g.blocked)return;
     const p=Math.max(0,Math.min(1,g.p0+dx/Math.min(g.tr.clientWidth*.5,90)));g.kn.style.setProperty("--p",p);
+    const now=performance.now();if(now-(g.tt||0)>45){g.tt=now;slideTrail(g.kn,false);buzz(4)}
     if(Math.abs(p-g.last)>.25){SND.slide();g.last=p}
   });
   const end=e=>{
@@ -652,7 +663,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v19</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v20</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -697,7 +708,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v19</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v20</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
