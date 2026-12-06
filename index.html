@@ -645,7 +645,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v16</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v17</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -690,7 +690,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v16</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v17</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -886,6 +886,14 @@ $("recBody").addEventListener("click",async e=>{
 });
 
 dailyCheck();render();initGesture();
+/* 閉じて開き直したとき、開いていた画面（記録・設定）から続ける */
+(function(){const K="slidecheck.page";
+  const where=()=>$("rec").classList.contains("open")?"rec":$("sheet").classList.contains("open")?"sheet":"";
+  const mo=new MutationObserver(()=>{try{localStorage.setItem(K,where())}catch(e){}});
+  [$("rec"),$("sheet")].forEach(el=>mo.observe(el,{attributes:true,attributeFilter:["class"]}));
+  let w="";try{w=localStorage.getItem(K)||""}catch(e){}
+  if(w==="rec")openRec();else if(w==="sheet")openSheet();
+})();
 if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
