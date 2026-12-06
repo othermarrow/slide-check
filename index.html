@@ -603,7 +603,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v11</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v12</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -648,7 +648,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v11</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v12</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -712,7 +712,18 @@ let R;try{R=JSON.parse(localStorage.getItem(RKEY))||{}}catch(e){R={}}
 R.ev=R.ev||[];R.sl=R.sl||[];R.open=R.open||null;   // ev:{id,k,t} k=ref|brk / sl:{id,a,b} / open: 寝た時刻
 let recDays=14,recTime="";
 const rsave=()=>{try{localStorage.setItem(RKEY,JSON.stringify(R));return true}catch(e){toast("保存できませんでした");return false}};
-const KN={ref:"拒否",brk:"破壊"};
+R.btns=R.btns||[{id:"ref",name:"拒否",color:"#f08a1c",shape:"o"},{id:"brk",name:"破壊",color:"#d6282c",shape:"x"}];
+let recEdit=false;
+const SHAPES={o:"●",x:"✕",t:"▲",q:"■",d:"◆"};
+const COLORS=["#f08a1c","#d6282c","#8e44ad","#1f9d55","#0aa5c0","#e2458f","#6b6b6b","#2c9ce0"];
+const KN=new Proxy({},{get:(_,k)=>{const b=R.btns.find(x=>x.id===k);return b?b.name:String(k)}});
+const bt=k=>R.btns.find(x=>x.id===k)||{color:"#999",shape:"q"};
+function mark(shape,c,cx,cy,r){
+  if(shape==="x")return `<path d="M${cx-r} ${cy-r}L${cx+r} ${cy+r}M${cx+r} ${cy-r}L${cx-r} ${cy+r}" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`;
+  if(shape==="t")return `<path d="M${cx} ${cy-r}L${cx+r} ${cy+r}L${cx-r} ${cy+r}Z" fill="${c}" stroke="#fff" stroke-width="1"/>`;
+  if(shape==="q")return `<rect x="${cx-r}" y="${cy-r}" width="${2*r}" height="${2*r}" fill="${c}" stroke="#fff" stroke-width="1"/>`;
+  if(shape==="d")return `<path d="M${cx} ${cy-r-1}L${cx+r+1} ${cy}L${cx} ${cy+r+1}L${cx-r-1} ${cy}Z" fill="${c}" stroke="#fff" stroke-width="1"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="#fff" stroke-width="1"/>`}
 const pad=n=>String(n).padStart(2,"0");
 const dstr=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
 const dloc=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
@@ -733,34 +744,50 @@ function scatter(){
   R.sl.forEach(z=>seg(z.a,z.b));if(R.open)seg(R.open,Date.now());
   R.ev.forEach(e=>{const i=Math.floor((new Date(e.t).setHours(0,0,0,0)-start)/864e5);if(i<0||i>=n)return;
     const d=new Date(e.t),m=d.getHours()*60+d.getMinutes(),cx=x(i)+cw/2,cy=y(m),r=Math.min(5,cw*.3);
-    o+=e.k==="ref"?`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f08a1c" stroke="#fff" stroke-width="1"/>`
-      :`<path d="M${cx-r} ${cy-r}L${cx+r} ${cy+r}M${cx+r} ${cy-r}L${cx-r} ${cy+r}" stroke="#d6282c" stroke-width="2.4" stroke-linecap="round"/>`});
+    const bb=bt(e.k);o+=mark(bb.shape,bb.color,cx,cy,r)});
   return o+"</svg>"}
 function recRows(){
   const a=[...R.ev.map(e=>({t:e.t,id:e.id,txt:KN[e.k],kind:"ev"})),...R.sl.map(z=>({t:z.a,id:z.id,txt:"睡眠 "+dstr(z.a)+" → "+dstr(z.b)+"（"+(Math.round((z.b-z.a)/6e4/6)/10)+"時間）",kind:"sl"}))]
     .sort((p,q)=>q.t-p.t).slice(0,30);
   return a.map(r=>`<div class="rl"><span>${r.kind==="ev"?dstr(r.t)+"　"+r.txt:r.txt}</span><button class="sb red" data-del="${r.kind}:${r.id}">消す</button></div>`).join("")||'<div class="rl"><span style="color:#999">まだありません</span></div>'}
 function drawRec(){
-  const nref=R.ev.filter(e=>e.k==="ref").length,nbrk=R.ev.filter(e=>e.k==="brk").length;
+  const leg=R.btns.map(b=>`<span style="color:${b.color}">${SHAPES[b.shape]}</span> ${esc(b.name)} ${R.ev.filter(e=>e.k===b.id).length}`).join("　");
   $("recBody").innerHTML=`
   <div class="card"><div class="line"><label style="flex:none;font-size:14px">あった時刻</label><input type="datetime-local" id="rT" value="${recTime}" max="${dloc(Date.now())}"><button class="sb" id="rNow">いま</button></div>
   <div style="font-size:12px;color:#999;padding:2px 0 6px">空欄・「いま」なら、押した時刻で残します。</div>
-  <div class="big"><button style="background:#f08a1c" data-r="ref">拒否</button><button style="background:#d6282c" data-r="brk">破壊</button>
+  <div class="big">${R.btns.map(b=>`<button style="background:${b.color}" data-r="${b.id}">${esc(b.name)}</button>`).join("")}
   <button class="sleep ${R.open?"on":""}" data-r="sl">${R.open?"おきた（"+dstr(R.open)+" から）":"ねた"}</button></div></div>
   <h3>スキャッタープロット（縦：時刻 0〜24、横：日）</h3>
   <div class="card"><div class="seg" style="margin-bottom:8px">${[7,14,30].map(d=>`<button class="sb ${d===recDays?"cur":""}" data-d="${d}">${d}日</button>`).join("")}</div>
   ${scatter()}
-  <div style="font-size:12px;color:#666;padding-top:6px"><span style="color:#f08a1c">●</span> 拒否 ${nref}　<span style="color:#d6282c">✕</span> 破壊 ${nbrk}　<span style="color:#3c6fd1">▮</span> 睡眠（青い帯）</div></div>
+  <div style="font-size:12px;color:#666;padding-top:6px">${leg}　<span style="color:#3c6fd1">▮</span> 睡眠（青い帯）</div></div>
   <h3>記録の一覧（新しい順 30 件）</h3><div class="card">${recRows()}</div>
+  <h3>ボタンの編集</h3><div class="card">${recEdit?editHTML():'<div class="line"><button class="sb" id="rEdit">ボタンを編集する</button></div>'}</div>
   <h3>書き出し</h3><div class="card"><div class="line"><button class="sb" id="rCsv">CSV を保存</button><button class="sb" id="rShare">共有</button></div></div>`}
+function editHTML(){return R.btns.map((b,i)=>`<div class="line" style="flex-wrap:wrap"><input type="text" data-bn="${b.id}" value="${esc(b.name)}" maxlength="10" style="min-width:90px">
+  <button class="sb" data-bs="${b.id}" style="color:${b.color}">${SHAPES[b.shape]}</button>
+  <button class="sb" data-bc="${b.id}" style="background:${b.color};color:#fff">色</button>
+  <button class="sb" data-bu="${b.id}" ${i?"":"disabled"}>↑</button><button class="sb red" data-bx="${b.id}" ${R.btns.length<2?"disabled":""}>消す</button></div>`).join("")
+  +`<div class="line"><button class="sb" id="rAdd" ${R.btns.length>=8?"disabled":""}>＋ ボタンを足す</button><span style="flex:1"></span><button class="sb main" id="rEditEnd">できた</button></div>
+  <div style="font-size:12px;color:#999">名前を変えても、前の記録はそのまま新しい名前になります。「●」で形が変わります。</div>`}
 function csv(){const rows=["種類,開始,終了"];R.ev.forEach(e=>rows.push(KN[e.k]+","+dloc(e.t)+","));R.sl.forEach(z=>rows.push("睡眠,"+dloc(z.a)+","+dloc(z.b)));return "﻿"+rows.sort().join("\n")}
 function openRec(){ac();$("rec").classList.add("open");drawRec();history.pushState({m:2},"")}
 $("recBtn").onclick=openRec;
 $("recClose").onclick=()=>$("rec").classList.remove("open");
-$("recBody").addEventListener("input",e=>{if(e.target.id==="rT")recTime=e.target.value});
+$("recBody").addEventListener("input",e=>{if(e.target.id==="rT")recTime=e.target.value;
+  if(e.target.dataset.bn){const b=R.btns.find(x=>x.id===e.target.dataset.bn);if(b){b.name=e.target.value.trim()||"（名前なし）";rsave()}}});
 $("recBody").addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
   if(t.id==="rNow"){recTime="";drawRec();return}
+  if(t.id==="rEdit"){recEdit=true;drawRec();return}
+  if(t.id==="rEditEnd"){recEdit=false;drawRec();return}
+  if(t.id==="rAdd"){R.btns.push({id:uid(),name:"あたらしい",color:COLORS[R.btns.length%COLORS.length],shape:"o"});rsave();drawRec();return}
+  if(t.dataset.bs){const b=R.btns.find(x=>x.id===t.dataset.bs),ks=Object.keys(SHAPES);b.shape=ks[(ks.indexOf(b.shape)+1)%ks.length];rsave();drawRec();return}
+  if(t.dataset.bc){const b=R.btns.find(x=>x.id===t.dataset.bc);b.color=COLORS[(COLORS.indexOf(b.color)+1)%COLORS.length];rsave();drawRec();return}
+  if(t.dataset.bu){const i=R.btns.findIndex(x=>x.id===t.dataset.bu);if(i>0){[R.btns[i-1],R.btns[i]]=[R.btns[i],R.btns[i-1]];rsave();drawRec()}return}
+  if(t.dataset.bx){const b=R.btns.find(x=>x.id===t.dataset.bx),n=R.ev.filter(e=>e.k===b.id).length;
+    if(!confirm("「"+b.name+"」のボタンを消します。"+(n?"この記録 "+n+" 件も消えます。":"")+"よろしいですか？"))return;
+    R.btns=R.btns.filter(x=>x!==b);R.ev=R.ev.filter(e=>e.k!==b.id);rsave();drawRec();return}
   if(t.dataset.d){recDays=+t.dataset.d;drawRec();return}
   if(t.dataset.r){const k=t.dataset.r,at=recAt();
     if(k==="sl"){
