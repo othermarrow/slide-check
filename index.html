@@ -19,12 +19,15 @@ body{transition:background .4s}
   padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
 
 /* 見出し：リストの切り替え */
-header{width:100%;max-width:520px;display:flex;align-items:center;gap:6px;padding:4px 0 8px}
+header{width:100%;max-width:520px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 0 6px}
+/* 一行目：ボタン、二行目：タイトル（全幅で長い名前も入る） */
+#prev{order:1}#next{order:2}#reset{order:3;margin-left:auto}#gear{order:4}#recBtn{order:5}
+header #title{order:6;flex:0 0 100%}
 header button{flex:none;width:44px;height:44px;border-radius:14px;border:0;background:var(--btn);color:var(--ui);
   font-size:20px;font-family:inherit;display:grid;place-items:center}
 header button:active{transform:scale(.92)}
 #title{flex:1;min-width:0;text-align:center;touch-action:pan-y}
-#title b{display:block;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#title b{display:block;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dots{display:flex;justify-content:center;gap:6px;margin-top:4px;height:8px}
 #dots i{width:7px;height:7px;border-radius:50%;background:var(--ui);opacity:.25}
 #dots i.cur{opacity:.9}
@@ -642,7 +645,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v15</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v16</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -687,7 +690,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v15</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v16</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
