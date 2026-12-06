@@ -177,6 +177,8 @@ body.party{animation:bgparty .25s steps(1) 10}
 #rec .wh::-webkit-scrollbar{display:none}
 #rec .wh div{height:44px;line-height:44px;scroll-snap-align:center;font-size:26px;font-weight:700;color:#444;cursor:pointer}
 #rec .band{position:absolute;left:0;right:0;top:66px;height:44px;border-radius:12px;background:rgba(43,38,32,.09);pointer-events:none}
+#undo{display:none;align-items:center;gap:8px;padding:8px 14px;background:#2b2620;color:#fff;font-size:15px}
+#undo.show{display:flex}#undo span{flex:1}#undo .sb{background:#f2c24a;color:#222;font-weight:800;height:38px}
 #rec .seg{display:flex;gap:6px}#rec .seg .sb.cur{background:#2b2620;color:#fff}
 #rec svg{width:100%;height:auto;display:block;background:#fff;border-radius:12px}
 #rec .rl{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:15px}
@@ -233,6 +235,7 @@ body.party{animation:bgparty .25s steps(1) 10}
 
 <div id="rec">
   <div class="top"><b>記録</b><button class="sb main" id="recClose">閉じる</button></div>
+  <div id="undo"><span id="undoMsg"></span><button class="sb" id="undoBtn">取り消し</button></div>
   <div class="body" id="recBody"></div>
 </div>
 
@@ -610,7 +613,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v13</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v14</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -655,7 +658,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v13</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v14</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -705,7 +708,7 @@ const _open=openSheet;openSheet=function(){_open();history.pushState({m:1},"")};
 /* 戻る操作ではアプリを終わらせない：画面（記録・設定・えらんだ表示）が開いていれば閉じるだけ。何も開いていなければ、何もしない */
 history.pushState({g:1},"");
 addEventListener("popstate",()=>{
-  if($("rec").classList.contains("open"))$("rec").classList.remove("open");
+  if($("rec").classList.contains("open")){$("rec").classList.remove("open");hideUndo()}
   else if($("sheet").classList.contains("open")){$("sheet").classList.remove("open");render()}
   else if($("chosen").classList.contains("show"))hideChosen();
   history.pushState({g:1},"");
@@ -732,7 +735,11 @@ function mark(shape,c,cx,cy,r){
   if(shape==="d")return `<path d="M${cx} ${cy-r-1}L${cx+r+1} ${cy}L${cx} ${cy+r+1}L${cx-r-1} ${cy}Z" fill="${c}" stroke="#fff" stroke-width="1"/>`;
   return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="#fff" stroke-width="1"/>`}
 const pad=n=>String(n).padStart(2,"0");
-const dstr=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
+const dstr=t=>{const d=new Date(t);return (d.getMonth()+1)+"月"+d.getDate()+"日 "+pad(d.getHours())+":"+pad(d.getMinutes())};
+const dur=ms=>{const m=Math.round(ms/6e4);return m<60?m+"分":(Math.round(m/6)/10)+"時間"};   // 1 時間未満は分で出す
+let undoFn=null,undoTm;
+function undoBar(msg,fn){undoFn=fn;$("undoMsg").textContent=msg;$("undo").classList.add("show");clearTimeout(undoTm);undoTm=setTimeout(hideUndo,10000)}
+function hideUndo(){undoFn=null;$("undo").classList.remove("show");clearTimeout(undoTm)}
 const dloc=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
 const nowSel=()=>{const d=new Date();return{m:d.getMonth()+1,d:d.getDate(),h:d.getHours(),i:d.getMinutes()}};
 function recAt(){
@@ -747,15 +754,17 @@ function wheelsHTML(){const c=recSel||nowSel();
   return `<div class="wheels"><i class="band"></i>${wheel("wm",1,12,c.m,"月")}${wheel("wd",1,31,c.d,"日")}${wheel("wH",0,23,c.h,"時")}${wheel("wI",0,59,c.i,"分")}</div>`}
 function setWheels(){const c=recSel||nowSel();[["wm",c.m],["wd",c.d],["wH",c.h],["wI",c.i]].forEach(([id,v])=>{const w=$(id);if(w)w.scrollTop=(v-+w.dataset.from)*WH})}
 function scatter(){
-  const W=360,L=34,T=22,B=8,H=380,n=recDays,cw=(W-L-6)/n,ph=H-T-B;
+  const W=360,L=34,T=34,B=8,H=392,n=recDays,cw=(W-L-6)/n,ph=H-T-B;
   const day0=new Date();day0.setHours(0,0,0,0);const start=day0.getTime()-(n-1)*864e5;
   const x=i=>L+i*cw,y=m=>T+ph*m/1440;
   let o=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">`;
   for(let h=0;h<=24;h+=3)o+=`<line x1="${L}" x2="${W-6}" y1="${y(h*60)}" y2="${y(h*60)}" stroke="#e5e0d4"/><text x="${L-4}" y="${y(h*60)+4}" font-size="10" text-anchor="end" fill="#8a7b62">${h}</text>`;
   const lab=Math.max(1,Math.ceil(n/7));
   for(let i=0;i<n;i++){const d=new Date(start+i*864e5);
-    if(i%lab===0||i===n-1)o+=`<text x="${x(i)+cw/2}" y="${T-8}" font-size="9" text-anchor="middle" fill="#8a7b62">${d.getMonth()+1}/${d.getDate()}</text>`;
-    o+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T+ph}" stroke="#f0ece2"/>`}
+    if(i%lab===0||i===n-1)o+=`<text x="${x(i)+cw/2}" y="${T-6}" font-size="9" text-anchor="middle" fill="#8a7b62">${d.getDate()}</text>`;
+    const first=d.getDate()===1;
+    if(i===0||first)o+=`<text x="${x(i)+2}" y="${T-19}" font-size="11" font-weight="700" fill="#2b2620">${d.getMonth()+1}月</text>`;
+    o+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T+ph}" stroke="${first&&i>0?"#8a7b62":"#f0ece2"}" stroke-width="${first&&i>0?1.5:1}"/>`}
   const seg=(a,b)=>{
     for(let i=0;i<n;i++){const d0=start+i*864e5,d1=d0+864e5;const A=Math.max(a,d0),Bb=Math.min(b,d1);
       if(Bb>A)o+=`<rect x="${x(i)+cw*.2}" y="${y((A-d0)/6e4)}" width="${cw*.6}" height="${Math.max(2,y((Bb-d0)/6e4)-y((A-d0)/6e4))}" fill="#3c6fd1" opacity=".55" rx="2"/>`}};
@@ -765,7 +774,7 @@ function scatter(){
     const bb=bt(e.k);o+=mark(bb.shape,bb.color,cx,cy,r)});
   return o+"</svg>"}
 function recRows(){
-  const a=[...R.ev.map(e=>({t:e.t,id:e.id,txt:KN[e.k],kind:"ev"})),...R.sl.map(z=>({t:z.a,id:z.id,txt:"睡眠 "+dstr(z.a)+" → "+dstr(z.b)+"（"+(Math.round((z.b-z.a)/6e4/6)/10)+"時間）",kind:"sl"}))]
+  const a=[...R.ev.map(e=>({t:e.t,id:e.id,txt:KN[e.k],kind:"ev"})),...R.sl.map(z=>({t:z.a,id:z.id,txt:"睡眠 "+dstr(z.a)+" → "+dstr(z.b)+"（"+dur(z.b-z.a)+"）",kind:"sl"}))]
     .sort((p,q)=>q.t-p.t).slice(0,30);
   return a.map(r=>`<div class="rl"><span>${r.kind==="ev"?dstr(r.t)+"　"+r.txt:r.txt}</span><button class="sb red" data-del="${r.kind}:${r.id}">消す</button></div>`).join("")||'<div class="rl"><span style="color:#999">まだありません</span></div>'}
 function drawRec(){
@@ -801,7 +810,8 @@ $("recBody").addEventListener("scroll",e=>{const w=e.target;if(!w.classList||!w.
 $("recBody").addEventListener("click",e=>{const it=e.target.closest(".wh>div");if(it){const w=it.parentNode;w.scrollTo({top:(+it.dataset.v-+w.dataset.from)*WH,behavior:"smooth"})}});
 function openRec(){ac();$("rec").classList.add("open");drawRec();history.pushState({m:2},"")}
 $("recBtn").onclick=openRec;
-$("recClose").onclick=()=>$("rec").classList.remove("open");
+$("recClose").onclick=()=>{$("rec").classList.remove("open");hideUndo()};
+$("undoBtn").onclick=()=>{if(undoFn){undoFn();undoFn=null;rsave();hideUndo();toast("取り消しました");drawRec()}};
 $("recBody").addEventListener("input",e=>{
   if(e.target.dataset.bn){const b=R.btns.find(x=>x.id===e.target.dataset.bn);if(b){b.name=e.target.value.trim()||"（名前なし）";rsave()}}});
 $("recBody").addEventListener("click",async e=>{
@@ -819,9 +829,10 @@ $("recBody").addEventListener("click",async e=>{
   if(t.dataset.d){recDays=+t.dataset.d;drawRec();return}
   if(t.dataset.r){const k=t.dataset.r,at=recAt();
     if(k==="sl"){
-      if(!R.open){R.open=at;toast("ねた時刻を残しました")}
-      else{if(at<=R.open){toast("おきた時刻は、ねた時刻より後に");return}R.sl.push({id:uid(),a:R.open,b:at});R.open=null;toast("睡眠を残しました")}
-    }else{R.ev.push({id:uid(),k,t:at});toast(KN[k]+"を残しました")}
+      if(!R.open){R.open=at;undoBar("ねた時刻を残しました（"+dstr(at)+"）",()=>{R.open=null})}
+      else{if(at<=R.open){toast("おきた時刻は、ねた時刻より後に");return}const z={id:uid(),a:R.open,b:at},was=R.open;R.sl.push(z);R.open=null;
+        undoBar("睡眠を残しました（"+dur(z.b-z.a)+"）",()=>{R.sl=R.sl.filter(x=>x!==z);R.open=was})}
+    }else{const ev={id:uid(),k,t:at};R.ev.push(ev);undoBar(KN[k]+"を残しました（"+dstr(at)+"）",()=>{R.ev=R.ev.filter(x=>x!==ev)})}
     if(rsave()){recSel=null;buzz(20);SND.slide()}drawRec();return}
   if(t.dataset.del){const [kd,id]=t.dataset.del.split(":");
     if(!confirm("この記録を消しますか？"))return;
