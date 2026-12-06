@@ -170,6 +170,13 @@ body.party{animation:bgparty .25s steps(1) 10}
 #rec .big .sleep{grid-column:1/3;background:#3c6fd1}
 #rec .big .sleep.on{background:#e8a317}
 #rec input[type=datetime-local]{font:inherit;font-size:15px;padding:8px;border:1px solid #ccc;border-radius:10px;background:#fff;color:#222;flex:1;min-width:0}
+#rec .wheels{position:relative;display:flex;gap:6px;justify-content:center;margin:4px 0 8px}
+#rec .wc{flex:1;text-align:center}#rec .wc small{display:block;color:#8a7b62;font-size:12px;margin-top:2px}
+#rec .wh{height:176px;overflow-y:auto;scroll-snap-type:y mandatory;padding:66px 0;box-sizing:border-box;touch-action:pan-y;
+  scrollbar-width:none;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+#rec .wh::-webkit-scrollbar{display:none}
+#rec .wh div{height:44px;line-height:44px;scroll-snap-align:center;font-size:26px;font-weight:700;color:#444;cursor:pointer}
+#rec .band{position:absolute;left:0;right:0;top:66px;height:44px;border-radius:12px;background:rgba(43,38,32,.09);pointer-events:none}
 #rec .seg{display:flex;gap:6px}#rec .seg .sb.cur{background:#2b2620;color:#fff}
 #rec svg{width:100%;height:auto;display:block;background:#fff;border-radius:12px}
 #rec .rl{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:15px}
@@ -603,7 +610,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v12</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v13</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -648,7 +655,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v12</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v13</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -710,7 +717,7 @@ $("close").onclick=()=>{if(history.state&&history.state.m===1)history.back();els
 const RKEY="slidecheck.rec.v1";
 let R;try{R=JSON.parse(localStorage.getItem(RKEY))||{}}catch(e){R={}}
 R.ev=R.ev||[];R.sl=R.sl||[];R.open=R.open||null;   // ev:{id,k,t} k=ref|brk / sl:{id,a,b} / open: 寝た時刻
-let recDays=14,recTime="";
+let recDays=14,recSel=null;   // recSel: ダイヤルを動かしたときだけ {m,d,h,i}。null なら「いま」
 const rsave=()=>{try{localStorage.setItem(RKEY,JSON.stringify(R));return true}catch(e){toast("保存できませんでした");return false}};
 R.btns=R.btns||[{id:"ref",name:"拒否",color:"#f08a1c",shape:"o"},{id:"brk",name:"破壊",color:"#d6282c",shape:"x"}];
 let recEdit=false;
@@ -727,7 +734,18 @@ function mark(shape,c,cx,cy,r){
 const pad=n=>String(n).padStart(2,"0");
 const dstr=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
 const dloc=t=>{const d=new Date(t);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
-const recAt=()=>{if(!recTime)return Date.now();const t=new Date(recTime).getTime();return isNaN(t)?Date.now():Math.min(t,Date.now())};
+const nowSel=()=>{const d=new Date();return{m:d.getMonth()+1,d:d.getDate(),h:d.getHours(),i:d.getMinutes()}};
+function recAt(){
+  if(!recSel)return Date.now();
+  const n=new Date();let y=n.getFullYear();
+  const mk=y=>{const dm=new Date(y,recSel.m,0).getDate();return new Date(y,recSel.m-1,Math.min(recSel.d,dm),recSel.h,recSel.i).getTime()};
+  let t=mk(y);if(t>Date.now())t=mk(y-1);return t}
+const WH=44;
+function wheel(id,from,to,val,unit){let it="";for(let v=from;v<=to;v++)it+=`<div data-v="${v}">${v}</div>`;
+  return `<div class="wc"><div class="wh" id="${id}" data-from="${from}">${it}</div><small>${unit}</small></div>`}
+function wheelsHTML(){const c=recSel||nowSel();
+  return `<div class="wheels"><i class="band"></i>${wheel("wm",1,12,c.m,"月")}${wheel("wd",1,31,c.d,"日")}${wheel("wH",0,23,c.h,"時")}${wheel("wI",0,59,c.i,"分")}</div>`}
+function setWheels(){const c=recSel||nowSel();[["wm",c.m],["wd",c.d],["wH",c.h],["wI",c.i]].forEach(([id,v])=>{const w=$(id);if(w)w.scrollTop=(v-+w.dataset.from)*WH})}
 function scatter(){
   const W=360,L=34,T=22,B=8,H=380,n=recDays,cw=(W-L-6)/n,ph=H-T-B;
   const day0=new Date();day0.setHours(0,0,0,0);const start=day0.getTime()-(n-1)*864e5;
@@ -753,8 +771,9 @@ function recRows(){
 function drawRec(){
   const leg=R.btns.map(b=>`<span style="color:${b.color}">${SHAPES[b.shape]}</span> ${esc(b.name)} ${R.ev.filter(e=>e.k===b.id).length}`).join("　");
   $("recBody").innerHTML=`
-  <div class="card"><div class="line"><label style="flex:none;font-size:14px">あった時刻</label><input type="datetime-local" id="rT" value="${recTime}" max="${dloc(Date.now())}"><button class="sb" id="rNow">いま</button></div>
-  <div style="font-size:12px;color:#999;padding:2px 0 6px">空欄・「いま」なら、押した時刻で残します。</div>
+  <div class="card"><div class="line"><label style="flex:none;font-size:14px">あった時刻</label><b id="rWhen" style="flex:1;font-size:17px">${recSel?dstr(recAt()):"いま"}</b><button class="sb" id="rNow">いまにする</button></div>
+  ${wheelsHTML()}
+  <div style="font-size:12px;color:#999;padding:2px 0 6px">ダイヤルを回さなければ、押した時刻で残します。</div>
   <div class="big">${R.btns.map(b=>`<button style="background:${b.color}" data-r="${b.id}">${esc(b.name)}</button>`).join("")}
   <button class="sleep ${R.open?"on":""}" data-r="sl">${R.open?"おきた（"+dstr(R.open)+" から）":"ねた"}</button></div></div>
   <h3>スキャッタープロット（縦：時刻 0〜24、横：日）</h3>
@@ -763,7 +782,7 @@ function drawRec(){
   <div style="font-size:12px;color:#666;padding-top:6px">${leg}　<span style="color:#3c6fd1">▮</span> 睡眠（青い帯）</div></div>
   <h3>記録の一覧（新しい順 30 件）</h3><div class="card">${recRows()}</div>
   <h3>ボタンの編集</h3><div class="card">${recEdit?editHTML():'<div class="line"><button class="sb" id="rEdit">ボタンを編集する</button></div>'}</div>
-  <h3>書き出し</h3><div class="card"><div class="line"><button class="sb" id="rCsv">CSV を保存</button><button class="sb" id="rShare">共有</button></div></div>`}
+  <h3>書き出し</h3><div class="card"><div class="line"><button class="sb" id="rCsv">CSV を保存</button><button class="sb" id="rShare">共有</button></div></div>`;afterDraw()}
 function editHTML(){return R.btns.map((b,i)=>`<div class="line" style="flex-wrap:wrap"><input type="text" data-bn="${b.id}" value="${esc(b.name)}" maxlength="10" style="min-width:90px">
   <button class="sb" data-bs="${b.id}" style="color:${b.color}">${SHAPES[b.shape]}</button>
   <button class="sb" data-bc="${b.id}" style="background:${b.color};color:#fff">色</button>
@@ -771,14 +790,23 @@ function editHTML(){return R.btns.map((b,i)=>`<div class="line" style="flex-wrap
   +`<div class="line"><button class="sb" id="rAdd" ${R.btns.length>=8?"disabled":""}>＋ ボタンを足す</button><span style="flex:1"></span><button class="sb main" id="rEditEnd">できた</button></div>
   <div style="font-size:12px;color:#999">名前を変えても、前の記録はそのまま新しい名前になります。「●」で形が変わります。</div>`}
 function csv(){const rows=["種類,開始,終了"];R.ev.forEach(e=>rows.push(KN[e.k]+","+dloc(e.t)+","));R.sl.forEach(z=>rows.push("睡眠,"+dloc(z.a)+","+dloc(z.b)));return "﻿"+rows.sort().join("\n")}
+function afterDraw(){setWheels()}
+const wtm={};
+$("recBody").addEventListener("scroll",e=>{const w=e.target;if(!w.classList||!w.classList.contains("wh"))return;
+  clearTimeout(wtm[w.id]);wtm[w.id]=setTimeout(()=>{
+    const v=Math.max(0,Math.round(w.scrollTop/WH))+ +w.dataset.from;
+    const c=recSel||(recSel=nowSel());const key={wm:"m",wd:"d",wH:"h",wI:"i"}[w.id];
+    if(c[key]!==v){c[key]=v;buzz(6)}
+    const el=$("rWhen");if(el)el.textContent=dstr(recAt())},90)},true);
+$("recBody").addEventListener("click",e=>{const it=e.target.closest(".wh>div");if(it){const w=it.parentNode;w.scrollTo({top:(+it.dataset.v-+w.dataset.from)*WH,behavior:"smooth"})}});
 function openRec(){ac();$("rec").classList.add("open");drawRec();history.pushState({m:2},"")}
 $("recBtn").onclick=openRec;
 $("recClose").onclick=()=>$("rec").classList.remove("open");
-$("recBody").addEventListener("input",e=>{if(e.target.id==="rT")recTime=e.target.value;
+$("recBody").addEventListener("input",e=>{
   if(e.target.dataset.bn){const b=R.btns.find(x=>x.id===e.target.dataset.bn);if(b){b.name=e.target.value.trim()||"（名前なし）";rsave()}}});
 $("recBody").addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.id==="rNow"){recTime="";drawRec();return}
+  if(t.id==="rNow"){recSel=null;drawRec();return}
   if(t.id==="rEdit"){recEdit=true;drawRec();return}
   if(t.id==="rEditEnd"){recEdit=false;drawRec();return}
   if(t.id==="rAdd"){R.btns.push({id:uid(),name:"あたらしい",color:COLORS[R.btns.length%COLORS.length],shape:"o"});rsave();drawRec();return}
@@ -794,7 +822,7 @@ $("recBody").addEventListener("click",async e=>{
       if(!R.open){R.open=at;toast("ねた時刻を残しました")}
       else{if(at<=R.open){toast("おきた時刻は、ねた時刻より後に");return}R.sl.push({id:uid(),a:R.open,b:at});R.open=null;toast("睡眠を残しました")}
     }else{R.ev.push({id:uid(),k,t:at});toast(KN[k]+"を残しました")}
-    if(rsave()){recTime="";buzz(20);SND.slide()}drawRec();return}
+    if(rsave()){recSel=null;buzz(20);SND.slide()}drawRec();return}
   if(t.dataset.del){const [kd,id]=t.dataset.del.split(":");
     if(!confirm("この記録を消しますか？"))return;
     if(kd==="ev")R.ev=R.ev.filter(x=>x.id!==id);else R.sl=R.sl.filter(x=>x.id!==id);rsave();drawRec();return}
