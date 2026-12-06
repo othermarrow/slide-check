@@ -603,7 +603,7 @@ function drawSheetPick(){
     <div class="line"><button class="sb" id="tryPick">ためす</button></div>
   </div>
 `+globalHTML()+`
-  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v10</p>`;
+  <p class="hint">写真は、この端末の中だけに小さくして保存します。見出しを左右になぞるか ◀ ▶ でページを切り替えます。<br>スライドチェック v11</p>`;
 }
 function readPhoto(i,f){
   const r=new FileReader();
@@ -648,7 +648,7 @@ ${listsHTML()}
   </div>
 
 ${globalHTML()}
-  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v10</p>`;
+  <p class="hint">画面のどこでも、タップ・左へスライド・長押しで次の一つが済み（○）になります。一つ済にしたら、設定の秒数（初期値 3 秒）が過ぎるまで次は済にできません。順番どおりにだけ済にでき、済になったら動きません（↺ でもとに戻る）。設定で切り替えられます。見出しを左右になぞるか ◀ ▶ でリストを切り替えます。<br>スライドチェック v11</p>`;
 }
 sb.addEventListener("click",e=>{
   const s=cur(),t=e.target.closest("[data-pick],[data-th],[data-up],[data-del],button");if(!t)return;
@@ -695,7 +695,14 @@ sb.addEventListener("change",e=>{
 /* 戻る操作で設定を閉じる */
 history.replaceState({m:0},"");
 const _open=openSheet;openSheet=function(){_open();history.pushState({m:1},"")};
-addEventListener("popstate",()=>{if($("rec").classList.contains("open")){$("rec").classList.remove("open");return}if($("sheet").classList.contains("open")){$("sheet").classList.remove("open");render()}});
+/* 戻る操作ではアプリを終わらせない：画面（記録・設定・えらんだ表示）が開いていれば閉じるだけ。何も開いていなければ、何もしない */
+history.pushState({g:1},"");
+addEventListener("popstate",()=>{
+  if($("rec").classList.contains("open"))$("rec").classList.remove("open");
+  else if($("sheet").classList.contains("open")){$("sheet").classList.remove("open");render()}
+  else if($("chosen").classList.contains("show"))hideChosen();
+  history.pushState({g:1},"");
+});
 $("close").onclick=()=>{if(history.state&&history.state.m===1)history.back();else{$("sheet").classList.remove("open");render()}};
 
 
